@@ -111,7 +111,9 @@ function compatDatLine(array $post, string $title = ''): string
     $weekday = ['日', '月', '火', '水', '木', '金', '土'][(int) $time->format('w')];
     $date = $time->format('Y/m/d') . '(' . $weekday . ') ' . $time->format('H:i:s') . '.00';
   }
-  return '名無しさん<><>' . $date . '<> ' . compatText($post['body'], true) . ' <>' . $title . "\n";
+  $name = $post['name'] === '' ? '名無しさん' : compatText($post['name']);
+  return $name . '<>' . compatText($post['mail']) . '<>' . $date
+    . '<> ' . compatText($post['body'], true) . ' <>' . $title . "\n";
 }
 
 function serveReadCompatibility(string $method, string $path, string $prefix, array $config, string $configFile): void
@@ -152,7 +154,7 @@ function serveReadCompatibility(string $method, string $path, string $prefix, ar
     compatResponse('text/plain; charset=Shift_JIS', $body);
     return;
   }
-  $query = $db->prepare('SELECT id, title, body, posted_at FROM threads WHERE board = ? AND public_key = ?');
+  $query = $db->prepare('SELECT id, title, name, mail, body, posted_at FROM threads WHERE board = ? AND public_key = ?');
   $query->execute([$board, $key]);
   $thread = $query->fetch(PDO::FETCH_ASSOC);
   if ($thread === false) {
@@ -163,7 +165,7 @@ function serveReadCompatibility(string $method, string $path, string $prefix, ar
     return;
   }
   $body = compatDatLine($thread, compatText($thread['title']));
-  $query = $db->prepare('SELECT body, posted_at FROM replies WHERE thread_id = ? ORDER BY id');
+  $query = $db->prepare('SELECT name, mail, body, posted_at FROM replies WHERE thread_id = ? ORDER BY id');
   $query->execute([$thread['id']]);
   while ($reply = $query->fetch(PDO::FETCH_ASSOC)) {
     $body .= compatDatLine($reply);

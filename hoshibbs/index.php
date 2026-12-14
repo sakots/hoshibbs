@@ -47,15 +47,23 @@ function openDatabase(string $path): PDO
     body TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS replies_thread ON replies(thread_id);');
-  if ((int) $db->query('PRAGMA user_version')->fetchColumn() === 0) {
+  $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+  if ($version < 2) {
     $db->exec('BEGIN IMMEDIATE');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() === 0) {
+    $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+    if ($version === 0) {
       $db->exec('ALTER TABLE threads ADD COLUMN public_key INTEGER;
         ALTER TABLE threads ADD COLUMN posted_at INTEGER;
         ALTER TABLE replies ADD COLUMN posted_at INTEGER;
         UPDATE threads SET public_key = 1000000000 + id;
-        CREATE UNIQUE INDEX threads_public_key ON threads(board, public_key);
-        PRAGMA user_version = 1;');
+        CREATE UNIQUE INDEX threads_public_key ON threads(board, public_key);');
+    }
+    if ($version < 2) {
+      $db->exec("ALTER TABLE threads ADD COLUMN name TEXT NOT NULL DEFAULT '';
+        ALTER TABLE threads ADD COLUMN mail TEXT NOT NULL DEFAULT '';
+        ALTER TABLE replies ADD COLUMN name TEXT NOT NULL DEFAULT '';
+        ALTER TABLE replies ADD COLUMN mail TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version = 2;");
     }
     $db->exec('COMMIT');
   }
@@ -114,7 +122,7 @@ try {
   $db = openDatabase($config['database']);
   $threadRow = null;
   if ($thread !== null) {
-    $query = $db->prepare('SELECT title, body FROM threads WHERE id = ? AND board = ?');
+    $query = $db->prepare('SELECT title, name, mail, body FROM threads WHERE id = ? AND board = ?');
     $query->execute([$thread, $board]);
     $threadRow = $query->fetch(PDO::FETCH_ASSOC);
     if ($threadRow === false) {
@@ -123,6 +131,8 @@ try {
   }
   $boardUrl = '?board=' . rawurlencode($board);
   if ($method === 'POST') {
+    $name = field($_POST, 'name');
+    $mail = field($_POST, 'mail');
     $body = field($_POST, 'body');
     $title = $thread === null ? field($_POST, 'title') : '';
     if ($body === '' || ($thread === null && $title === '')) {
@@ -130,12 +140,13 @@ try {
     }
     if ($thread === null) {
       $now = time();
-      $db->prepare('INSERT INTO threads (board, title, body, public_key, posted_at)
-        SELECT ?, ?, ?, MAX(CAST(? AS INTEGER), COALESCE(MAX(public_key) + 1, 0)), ? FROM threads WHERE board = ?')
-        ->execute([$board, $title, $body, $now, $now, $board]);
+      $db->prepare('INSERT INTO threads (board, title, name, mail, body, public_key, posted_at)
+        SELECT ?, ?, ?, ?, ?, MAX(CAST(? AS INTEGER), COALESCE(MAX(public_key) + 1, 0)), ? FROM threads WHERE board = ?')
+        ->execute([$board, $title, $name, $mail, $body, $now, $now, $board]);
       $thread = (int) $db->lastInsertId();
     } else {
-      $db->prepare('INSERT INTO replies (thread_id, body, posted_at) VALUES (?, ?, ?)')->execute([$thread, $body, time()]);
+      $db->prepare('INSERT INTO replies (thread_id, name, mail, body, posted_at) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$thread, $name, $mail, $body, time()]);
     }
     header('Location: ' . $boardUrl . '&thread=' . $thread, true, 303);
     return;
@@ -147,10 +158,10 @@ try {
     $query->execute([$board]);
     $context['threads'] = $query->fetchAll(PDO::FETCH_ASSOC);
   } else {
-    $query = $db->prepare('SELECT body FROM replies WHERE thread_id = ? ORDER BY id');
+    $query = $db->prepare('SELECT name, mail, body FROM replies WHERE thread_id = ? ORDER BY id');
     $query->execute([$thread]);
     $context += ['thread' => $threadRow, 'threadUrl' => $boardUrl . '&thread=' . $thread,
-      'replies' => $query->fetchAll(PDO::FETCH_COLUMN)];
+      'replies' => $query->fetchAll(PDO::FETCH_ASSOC)];
   }
   echo $twig->render('board.html.twig', $context);
 } catch (Throwable $exception) {
