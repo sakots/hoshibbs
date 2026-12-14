@@ -31,12 +31,16 @@ csrf=$(printf '%s\n' "$page" | sed -n 's/.*name="csrf" value="\([0-9a-f]*\)".*/\
 [[ ${#csrf} == 64 ]]
 request() { curl -sS -b "$tmp/cookies" -o "$tmp/response" -w '%{http_code}' "$@"; }
 [[ $(request -d 'title=Rejected&body=Rejected' "$board") == 403 ]]
-[[ $(request -d "csrf=$csrf&title=Test+thread" --data-urlencode 'body=<b>First post</b>' "$board") == 303 ]]
+[[ $(request -d "csrf=$csrf&title=Test+thread&mail=sage" --data-urlencode 'name=<b>投稿者</b>' --data-urlencode 'body=<b>First post</b>' "$board") == 303 ]]
 [[ $(request "$thread") == 200 ]]
 grep -F '&lt;b&gt;First post&lt;/b&gt;' "$tmp/response"
+grep -F '&lt;b&gt;投稿者&lt;/b&gt;' "$tmp/response"
+grep -F 'sage' "$tmp/response"
+[[ $(request -d "csrf=$csrf&name=Reply&mail=sage&body=" "$thread") == 422 ]]
 [[ $(request -d "csrf=$csrf&body=An+answer" "$thread") == 303 ]]
 [[ $(request "$thread") == 200 ]]
 grep -F 'An answer' "$tmp/response"
+grep -F '名無しさん' "$tmp/response"
 [[ $(request "$url?board=help") == 200 ]]
 [[ $(<"$tmp/response") != *'Test thread'* ]]
 [[ $(request "$url?board=help&thread=1") == 404 ]]
@@ -72,8 +76,10 @@ offset=$(wc -c < "$tmp/dat")
 [[ $(request -D "$tmp/range-headers" -H "Range: bytes=$offset-" "$dat") == 416 ]]
 grep -qiF "Content-Range: bytes */$offset" "$tmp/range-headers"
 [[ $(wc -l < "$tmp/dat") == 2 ]]
-iconv -f CP932 -t UTF-8 "$tmp/dat" | grep -E '^名無しさん<><>[^<>]+<> &lt;b&gt;First post&lt;/b&gt; <>Test thread$'
-[[ $(request -d "csrf=$csrf" --data-urlencode $'body=新着😀\r\n<>行' "$thread") == 303 ]]
+iconv -f CP932 -t UTF-8 "$tmp/dat" > "$tmp/dat-utf8"
+grep -E '^&lt;b&gt;投稿者&lt;/b&gt;<>sage<>[^<>]+<> &lt;b&gt;First post&lt;/b&gt; <>Test thread$' "$tmp/dat-utf8"
+grep -E '^名無しさん<><>[^<>]+<> An answer <>$' "$tmp/dat-utf8"
+[[ $(request -d "csrf=$csrf&name=返信者" --data-urlencode $'mail=a\r\n<>b' --data-urlencode $'body=新着😀\r\n<>行' "$thread") == 303 ]]
 curl -fsS "$dat" > "$tmp/updated"
 cmp -n "$offset" "$tmp/dat" "$tmp/updated"
 length=$(wc -c < "$tmp/updated")
@@ -88,4 +94,4 @@ dd if="$tmp/updated" bs=1 skip="$offset" count=4 status=none | cmp - "$tmp/respo
 tail -c 4 "$tmp/updated" | cmp - "$tmp/response"
 [[ $(request -H 'Range: bytes=0-1,3-4' "$dat") == 200 ]]
 [[ $(request -I -H 'Range: bytes=0-1' "$dat") == 200 ]]
-iconv -f CP932 -t UTF-8 "$tmp/updated" | grep -Ei '新着&#(x1f600|128512); <br> &lt;&gt;行 <>$'
+iconv -f CP932 -t UTF-8 "$tmp/updated" | grep -Ei '^返信者<>a &lt;&gt;b<>[^<>]+<> 新着&#(x1f600|128512); <br> &lt;&gt;行 <>$'

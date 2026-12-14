@@ -21,9 +21,12 @@
 {% elseif thread is defined %}
   <h1>{{ thread.title }}</h1>
   <ol>
-    <li><p>{{ thread.body|nl2br }}</p></li>
-    {% for reply in replies %}
-      <li><p>{{ reply|nl2br }}</p></li>
+    {% for post in [thread]|merge(replies) %}
+      <li>
+        <strong>{{ post.name == '' ? '名無しさん' : post.name }}</strong>
+        {% if post.mail != '' %}<span>[{{ post.mail }}]</span>{% endif %}
+        <p>{{ post.body|nl2br }}</p>
+      </li>
     {% endfor %}
   </ol>
 {% else %}
@@ -43,6 +46,9 @@
     {% if thread is not defined %}
       <p><label>題名 <input name="title" required></label></p>
     {% endif %}
+    <p><label>名前 <input name="name" type="text"></label></p>
+    <p><label>メール <input name="mail" type="text" aria-describedby="mail-note"></label></p>
+    <p id="mail-note">名前とメールは任意です。入力した内容は公開されます。</p>
     <p><label>本文 <textarea name="body" required></textarea></label></p>
     <button type="submit">投稿する</button>
   </form>
