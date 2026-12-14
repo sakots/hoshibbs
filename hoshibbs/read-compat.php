@@ -14,9 +14,61 @@ function compatResponse(string $type, string $body): void
   if ($_SERVER['REQUEST_METHOD'] === 'HEAD') {
     return;
   }
-  if ($type !== 'application/json') {
-    mb_substitute_character('entity');
-    $body = mb_convert_encoding($body, 'CP932', 'UTF-8');
+  echo $type === 'application/json' ? $body : compatCp932($body);
+}
+
+function compatCp932(string $body): string
+{
+  mb_substitute_character('entity');
+  return mb_convert_encoding($body, 'CP932', 'UTF-8');
+}
+
+function compatDatResponse(string $method, string $body): void
+{
+  $body = compatCp932($body);
+  $length = strlen($body);
+  $etag = '"' . hash('sha256', $body) . '"';
+  header('Content-Type: text/plain; charset=Shift_JIS');
+  header('Cache-Control: no-transform');
+  header('Accept-Ranges: bytes');
+  header('ETag: ' . $etag);
+
+  $condition = trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+  preg_match_all('/"[^"]*"/', $condition, $tags);
+  if ($condition === '*' || in_array($etag, $tags[0], true)) {
+    http_response_code(304);
+    return;
+  }
+  if ($method === 'HEAD') {
+    header('Content-Length: ' . $length);
+    return;
+  }
+
+  $range = trim($_SERVER['HTTP_RANGE'] ?? '');
+  if (trim($_SERVER['HTTP_IF_RANGE'] ?? $etag) === $etag
+    && preg_match('/\Abytes=(?:([0-9]+)-([0-9]*)|-([0-9]+))\z/i', $range, $parts)) {
+    $last = $length - 1;
+    if (isset($parts[3])) {
+      $start = max(0, $length - (int) $parts[3]);
+      $end = $last;
+    } else {
+      $start = (int) $parts[1];
+      $end = $parts[2] === '' ? $last : (int) $parts[2];
+      if ($parts[2] !== '' && $end < $start) {
+        echo $body;
+        return;
+      }
+      $end = min($last, $end);
+    }
+    if ($start >= $length) {
+      http_response_code(416);
+      header('Content-Range: bytes */' . $length);
+      return;
+    }
+    http_response_code(206);
+    header("Content-Range: bytes $start-$end/$length");
+    echo substr($body, $start, $end - $start + 1);
+    return;
   }
   echo $body;
 }
@@ -116,5 +168,5 @@ function serveReadCompatibility(string $method, string $path, string $prefix, ar
   while ($reply = $query->fetch(PDO::FETCH_ASSOC)) {
     $body .= compatDatLine($reply);
   }
-  compatResponse('text/plain; charset=Shift_JIS', $body);
+  compatDatResponse($method, $body);
 }

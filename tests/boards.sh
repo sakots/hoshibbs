@@ -64,10 +64,28 @@ second=$(sed -n 's/^\([0-9]\{10\}\)\.dat<>Second (1)$/\1/p' "$tmp/subject")
 [[ $(request "$base/test/read.cgi/help/$key/") == 404 ]]
 curl -fsSL "$base/test/read.cgi/general/$key/" | grep -F 'An answer'
 dat="$base/general/dat/$key.dat"
-curl -fsS "$dat" > "$tmp/dat"
+curl -fsS -D "$tmp/dat-headers" "$dat" > "$tmp/dat"
+etag=$(sed -n 's/^[Ee][Tt][Aa][Gg]: \(.*\)\r$/\1/p' "$tmp/dat-headers")
+[[ -n $etag ]]
+[[ $(request -H "If-None-Match: \"other\", W/$etag" -H 'Range: bytes=0-' "$dat") == 304 ]]
+offset=$(wc -c < "$tmp/dat")
+[[ $(request -D "$tmp/range-headers" -H "Range: bytes=$offset-" "$dat") == 416 ]]
+grep -qiF "Content-Range: bytes */$offset" "$tmp/range-headers"
 [[ $(wc -l < "$tmp/dat") == 2 ]]
 iconv -f CP932 -t UTF-8 "$tmp/dat" | grep -E '^名無しさん<><>[^<>]+<> &lt;b&gt;First post&lt;/b&gt; <>Test thread$'
 [[ $(request -d "csrf=$csrf" --data-urlencode $'body=新着😀\r\n<>行' "$thread") == 303 ]]
 curl -fsS "$dat" > "$tmp/updated"
-cmp -n "$(wc -c < "$tmp/dat")" "$tmp/dat" "$tmp/updated"
+cmp -n "$offset" "$tmp/dat" "$tmp/updated"
+length=$(wc -c < "$tmp/updated")
+[[ $(request -D "$tmp/range-headers" -H "Range: bytes=$offset-" "$dat") == 206 ]]
+grep -qiF "Content-Range: bytes $offset-$((length - 1))/$length" "$tmp/range-headers"
+tail -c "+$((offset + 1))" "$tmp/updated" | cmp - "$tmp/response"
+[[ $(request -H "Range: bytes=$offset-" -H "If-Range: $etag" "$dat") == 200 ]]
+cmp "$tmp/response" "$tmp/updated"
+[[ $(request -H "Range: bytes=$offset-$((offset + 3))" "$dat") == 206 ]]
+dd if="$tmp/updated" bs=1 skip="$offset" count=4 status=none | cmp - "$tmp/response"
+[[ $(request -H 'Range: bytes=-4' "$dat") == 206 ]]
+tail -c 4 "$tmp/updated" | cmp - "$tmp/response"
+[[ $(request -H 'Range: bytes=0-1,3-4' "$dat") == 200 ]]
+[[ $(request -I -H 'Range: bytes=0-1' "$dat") == 200 ]]
 iconv -f CP932 -t UTF-8 "$tmp/updated" | grep -Ei '新着&#(x1f600|128512); <br> &lt;&gt;行 <>$'
