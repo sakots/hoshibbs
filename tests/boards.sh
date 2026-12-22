@@ -57,6 +57,10 @@ curl -fsS "$base/bbsmenu.json" | php -r '
 ' "$base"
 curl -fsS "$base/bbsmenu.html" | iconv -f CP932 -t UTF-8 | grep -F "href=\"$base/help/\">質問</a>"
 curl -fsSL "$base/general/" | grep -F 'Test thread'
+curl -fsS "$base/general/SETTING.TXT" | iconv -f CP932 -t UTF-8 | cmp - <(printf 'BBS_TITLE=雑談\n')
+curl -fsS "$base/help/SETTING.TXT" | iconv -f CP932 -t UTF-8 | cmp - <(printf 'BBS_TITLE=質問\n')
+[[ $(request "$base/missing/SETTING.TXT") == 404 ]]
+[[ $(request -d "csrf=$csrf" "$base/general/SETTING.TXT") == 405 ]]
 [[ $(request -d "csrf=$csrf&body=Do+not+write" "$base/general/") == 405 ]]
 [[ $(request -d "csrf=$csrf&title=Second&body=Another" "$board") == 303 ]]
 curl -fsS "$base/general/subject.txt" > "$tmp/subject"

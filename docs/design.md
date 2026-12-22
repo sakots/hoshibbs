@@ -2,7 +2,7 @@
 
 hoshibbs を外部板として登録し、スレッド一覧と本文を読めるようにする。5ch 本体の API・認証・規制は再現しない。以下の読み取り URL を提供し、投稿には既存の Web フォームを使う。
 
-最初の検証対象は、2ch 互換の外部板を明示的にサポートする [JDim](https://jdimproved.github.io/JDim/external/) とする。[ChMate の FAQ](https://chmate.airfront.co.jp/docs/faq/) は板 URL の指定と BBSMENU の取り込みを案内しているが、hoshibbs での動作は別に確認する。クライアント名・バージョンごとに確認できた操作だけを対応として案内する。
+最初の検証対象は、2ch 互換の外部板をサポートする [Siki](https://sikiapp.net/bbsmenu/#_2) とする。Siki で登録、初回取得、再取得を確認した後に JaneXeno と ChMate を検証する。クライアント名・バージョンごとに確認できた操作だけを対応として案内する。
 
 ## 読み取り用 URL
 
@@ -13,6 +13,7 @@ hoshibbs を外部板として登録し、スレッド一覧と本文を読め�
 | `/bbsmenu.html` | 外部板の一括登録 | HTML、CP932（`charset=Shift_JIS` と宣言） |
 | `/bbsmenu.json` | JSON メニュー対応クライアント向け | UTF-8 JSON（`application/json`） |
 | `/{board}/` | 外部板の登録先・Web 版の板 | 既存の板ページにつなぐ |
+| `/{board}/SETTING.TXT` | 外部板の表示名 | CP932 の `text/plain`、`BBS_TITLE=板名` と LF |
 | `/{board}/subject.txt` | スレッド一覧 | CP932 の `text/plain`、LF 区切り |
 | `/{board}/dat/{key}.dat` | スレッド本文の取得 | CP932 の `text/plain`、LF 区切り |
 | `/test/read.cgi/{board}/{key}/` | スレッドの共有 URL | 既存の Web スレッド表示につなぐ。DAT の取得先とは別 |
@@ -54,6 +55,10 @@ hoshibbs を外部板として登録し、スレッド一覧と本文を読め�
 
 `last_modify` はメニューの更新時刻を表す Unix 秒。[JDim のメニュー読み込み実装](https://github.com/JDimproved/JDim/blob/master/src/dbtree/bbsmenu.cpp) に合わせ、HTML では `<B>` と `<A>` を同じ親要素（例: `<body>` 直下）に置く。JDim の一括登録は HTML で検証し、JSON の対応は前提にしない。
 
+## Siki での外部板登録
+
+Siki 0.43.14 のアドレス欄では `127.0.0.1` や `localhost` が Web URL の候補にならない。ローカルテストではループバックに解決されるドット付きのホスト名を使う。Siki は未登録のサイトを板 URL から判定するとき、`subject.txt` にスレッドが1件以上あることを要求する。登録済みのサイトでは空の板も表示できる。`SETTING.TXT` は登録の判定には必須ではないが、ない場合は板 ID が表示名になる。設定ファイルから `BBS_TITLE` を生成し、値に含まれる改行は空白にする。
+
 ## スレッド一覧（subject.txt）
 
 [Monazilla の subject.txt 資料](https://info.5ch.io/index.php/Monazilla/develop/subject.txt) にある従来形式を採用する。1行1スレッドで、行末は LF。件数は最初の投稿を含む（返信なしなら `1`）ため、同じ状態から生成した DAT の行数と一致する。タイトルのタブや BE-ID など、5ch が追加する情報は出力しない。
@@ -84,4 +89,4 @@ hoshibbs を外部板として登録し、スレッド一覧と本文を読め�
 - SQLite を正本とし、板定義と公開スレッドキーを使ってリクエスト時に生成する。投稿日時も SQLite に保存し、更新前の投稿の不明な日時は DAT で空欄にする。
 - 投稿は UTF-8 のプレーンテキストとして扱い、出力時に HTML エスケープする。DAT や一覧のフィールドに生の `<>`・CR・LF を混ぜない。DAT の本文はエスケープした後で改行を `<br>` にし、件名やほかの欄では改行を空白にする。CP932 にない文字は数値文字参照にしてから変換し、元の投稿は変更しない。JSON メニューは UTF-8 のまま JSON としてエンコードする。
 - 一時 DB で2板・複数投稿を作り、板の取り違えがないこと、`subject.txt` のキーと件数が DAT と一致すること、文字コード・LF・区切り・HTML エスケープを確認する。比較資料として取得した [5ch の subject.txt](https://agree.5ch.io/operate/subject.txt) と DAT は LF 区切りで、同じスレッドの表示件数と DAT の行数が一致した。取得した DAT は CP932 でデコードできたが、厳密な Shift_JIS ではデコードできなかった。
-- HTTP テストでは、Web から返信した後に DAT の既読バイト数を指定して取得し、全文の末尾と一致することを確認する。JDim と ChMate では、板の登録、初回読取、返信後の再読取を実機で試す。[Monazilla のアクセス資料](https://info.5ch.io/index.php/Monazilla/develop/access) にある `Last-Modified` が必要かは対象版の実リクエストで確認し、未確認の機能を対応済みとはしない。
+- HTTP テストでは、Web から返信した後に DAT の既読バイト数を指定して取得し、全文の末尾と一致することを確認する。Siki で板の登録、初回読取、返信後の再読取を試す。[Monazilla のアクセス資料](https://info.5ch.io/index.php/Monazilla/develop/access) にある `Last-Modified` が必要かは対象版の実リクエストで確認し、未確認の機能を対応済みとはしない。
