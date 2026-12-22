@@ -70,7 +70,7 @@ chore: ビルド、補助ツール、ライブラリ関連
 - 以下のテンプレートに沿って作成する
 
 ```txt
-(リリースタイトル) noReita vx.x.x lot.YYMMDD.x
+(リリースタイトル) hoshibbs vx.x.x lot.YYMMDD.x
 
 ## 変更点
 
