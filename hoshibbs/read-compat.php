@@ -136,7 +136,7 @@ function serveReadCompatibility(string $method, string $path, string $prefix, ar
     compatMenu($path, $config, $configFile);
     return;
   }
-  $pattern = '~\A/(?:(?<board>[a-z0-9][a-z0-9-]*)/(?:(?<subject>subject\.txt)|dat/(?<dat>[0-9]{10})\.dat)?'
+  $pattern = '~\A/(?:(?<board>[a-z0-9][a-z0-9-]*)/(?:(?<subject>subject\.txt)|(?<settings>SETTING\.TXT)|dat/(?<dat>[0-9]{10})\.dat)?'
     . '|test/read\.cgi/(?<webboard>[a-z0-9][a-z0-9-]*)/(?<webkey>[0-9]{10})/)\z~';
   if (!preg_match($pattern, $path, $route, PREG_UNMATCHED_AS_NULL)) {
     respond(404, 'ページが見つかりません。');
@@ -144,6 +144,11 @@ function serveReadCompatibility(string $method, string $path, string $prefix, ar
   $board = $route['board'] ?? $route['webboard'];
   if (!isset($config['boards'][$board])) {
     respond(404, '掲示板が見つかりません。');
+  }
+  if ($route['settings'] !== null) {
+    $title = str_replace(["\r\n", "\r", "\n"], ' ', $config['boards'][$board]);
+    compatResponse('text/plain; charset=Shift_JIS', "BBS_TITLE=$title\n");
+    return;
   }
   $key = $route['dat'] ?? $route['webkey'];
   $webUrl = $prefix . '/index.php?board=' . rawurlencode($board);
