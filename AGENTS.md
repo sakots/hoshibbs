@@ -16,6 +16,14 @@ hoshibbsは、sqliteを使ったphpの2ch/5ch型掲示板群。複数掲示板�
 - PHP 8.2 との互換性を維持する。PHP 8.3以降専用の構文や関数は導入しない
 - インデントは半角スペース2つ
 
+## 動作テスト
+
+- PC(windows/linux)
+  - JaneXeno
+  - Siki
+- Android
+  - Chmate
+
 ## 開発のサイクル
 
 開発は以下のサイクルで行うこと。
