@@ -54,9 +54,19 @@ function compatDatResponse(string $method, string $body): void
     } else {
       $start = (int) $parts[1];
       $end = $parts[2] === '' ? $last : (int) $parts[2];
-      if ($parts[2] !== '' && $end < $start) {
-        echo $body;
-        return;
+      if ($parts[2] !== '') {
+        $reversed = $end < $start;
+        if ($start === PHP_INT_MAX && $end === PHP_INT_MAX) {
+          // Integer casts saturate; compare the original decimal bounds.
+          $first = ltrim($parts[1], '0');
+          $final = ltrim($parts[2], '0');
+          $reversed = strlen($first) > strlen($final)
+            || (strlen($first) === strlen($final) && strcmp($first, $final) > 0);
+        }
+        if ($reversed) {
+          echo $body;
+          return;
+        }
       }
       $end = min($last, $end);
     }
