@@ -93,5 +93,8 @@ dd if="$tmp/updated" bs=1 skip="$offset" count=4 status=none | cmp - "$tmp/respo
 [[ $(request -H 'Range: bytes=-4' "$dat") == 206 ]]
 tail -c 4 "$tmp/updated" | cmp - "$tmp/response"
 [[ $(request -H 'Range: bytes=0-1,3-4' "$dat") == 200 ]]
+[[ $(request -H 'Range: bytes=18446744073709551616-18446744073709551615' "$dat") == 200 ]]
+cmp "$tmp/response" "$tmp/updated"
+[[ $(request -H 'Range: bytes=18446744073709551615-018446744073709551615' "$dat") == 416 ]]
 [[ $(request -I -H 'Range: bytes=0-1' "$dat") == 200 ]]
 iconv -f CP932 -t UTF-8 "$tmp/updated" | grep -Ei '^返信者<>a &lt;&gt;b<>[^<>]+<> 新着&#(x1f600|128512); <br> &lt;&gt;行 <>$'

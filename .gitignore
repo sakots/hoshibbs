@@ -6,5 +6,6 @@
 /hoshibbs/config.local.php
 /hoshibbs/vendor/
 /hoshibbs-data/
+/dist/
 sessions/
 uploads/
