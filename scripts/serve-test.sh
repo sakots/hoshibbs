@@ -9,7 +9,9 @@ if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then
 fi
 
 if [[ ! -f hoshibbs/vendor/autoload.php ]]; then
-  printf '%s\n' '依存ライブラリがありません。composer install --working-dir=hoshibbs を実行してください。' >&2
+  printf '%s\n' \
+    '依存ライブラリがありません。ローカルテスト版 (hoshibbs-local-test.zip) を展開して起動してください。' \
+    'ソースから開発する場合: composer install --working-dir=hoshibbs' >&2
   exit 1
 fi
 

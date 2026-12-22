@@ -4,8 +4,8 @@ SQLite を使う PHP 製の 2ch/5ch 型掲示板です。1 つの設置で複数
 
 ## 設置
 
-1. PHP 8.2 以上（PDO SQLite、セッション、mbstring 拡張が有効）と Composer を用意します。
-2. `composer install --working-dir=hoshibbs --no-dev` を実行し、`vendor/` を含む `hoshibbs/` を公開します。
+1. PHP 8.2 以上（PDO SQLite、セッション、mbstring 拡張が有効）を用意します。
+2. `vendor/` を含む `hoshibbs/` を公開します。ソースから用意する場合は、開発者が `composer install --working-dir=hoshibbs --no-dev` を実行してください。
 3. 掲示板名やデータベースの場所を変える場合は、`hoshibbs/config.local.php` を作り、変更する項目だけを返します。
 
    ```php
@@ -28,10 +28,9 @@ SQLite を使う PHP 製の 2ch/5ch 型掲示板です。1 つの設置で複数
 
 ## ローカルテスト
 
-リポジトリのルートで実行します（Bash、PHP 8.2 以上、Composer が必要です）。
+依存ライブラリ同梱の `hoshibbs-local-test.zip` を展開し、`hoshibbs-local-test/` で実行します。必要なのは Bash と PHP 8.2 以上（PDO SQLite、セッション、mbstring 拡張）です。Composer や起動時のダウンロードは不要です。
 
 ```sh
-composer install --working-dir=hoshibbs
 bash scripts/serve-test.sh
 ```
 
@@ -39,7 +38,16 @@ bash scripts/serve-test.sh
 
 テスト版は「雑談」と「質問」の2つの掲示板を用意します。設置者の `config.local.php` や実運用データは読み込まず、テスト投稿とセッションは一時ディレクトリに保存し、停止時に削除します。
 
+### 開発者向け
+
+ソースから直接起動する場合は、先に `composer install --working-dir=hoshibbs` を実行してください。ローカルテスト版を配布する場合は、リポジトリのルートで `bash scripts/package-local-test.sh` を実行します（Composer と `zip` が必要）。`dist/hoshibbs-local-test.zip` が生成されます。配布物にはロックファイルの実行時依存ライブラリが入り、設置者の設定やデータは入りません。
+
 ## 更新履歴
+
+### [2026/12/22] v0.4.1
+
+- DAT の差分取得で、終端が始端より小さい巨大なバイト範囲を無視するよう修正。
+- Composer のインストールが不要なローカルテスト版を作成する機能を追加。
 
 ### [2026/12/14] v0.4.0
 
